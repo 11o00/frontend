@@ -1,0 +1,150 @@
+{
+	"pages": [
+		{
+			"path": "pages/login/login",
+			"style": {
+				"navigationBarTitleText": "登录",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "觅摊",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/register/register",
+			"style": {
+				"navigationBarTitleText": "注册",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/forgot-password/forgot-password",
+			"style": {
+				"navigationBarTitleText": "忘记密码",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/nearby/nearby",
+			"style": {
+				"navigationBarTitleText": "附近摊位",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/publish/publish",
+			"style": {
+				"navigationBarTitleText": "发布摊位",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/message/message",
+			"style": {
+				"navigationBarTitleText": "消息中心",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/profile/profile",
+			"style": {
+				"navigationBarTitleText": "个人中心",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/favorites/favorites",
+			"style": {
+				"navigationBarTitleText": "我的收藏",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/settings/settings",
+			"style": {
+				"navigationBarTitleText": "设置",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/stall-detail/stall-detail",
+			"style": {
+				"navigationBarTitleText": "摊位详情",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/vendor/index/index",
+			"style": {
+				"navigationBarTitleText": "摊主中心",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/vendor/stall-manage/stall-manage",
+			"style": {
+				"navigationBarTitleText": "摊位管理",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/vendor/statistics/statistics",
+			"style": {
+				"navigationBarTitleText": "经营统计",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/admin/index/index",
+			"style": {
+				"navigationBarTitleText": "管理后台",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/admin/users/users",
+			"style": {
+				"navigationBarTitleText": "用户管理",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/admin/vendors/vendors",
+			"style": {
+				"navigationBarTitleText": "摊主管理",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/admin/stalls/stalls",
+			"style": {
+				"navigationBarTitleText": "摊位管理",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/admin/reviews/reviews",
+			"style": {
+				"navigationBarTitleText": "评价管理",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/admin/settings/settings",
+			"style": {
+				"navigationBarTitleText": "系统设置",
+				"navigationStyle": "custom"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "觅摊",
+		"navigationBarBackgroundColor": "#667eea",
+		"backgroundColor": "#F8F8F8"
+	}
+}
