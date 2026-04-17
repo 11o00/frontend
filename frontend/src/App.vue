@@ -1,17 +1,17 @@
 <script>
 export default {
-  onLaunch: function () {
+  onLaunch() {
     console.log('App Launch')
   },
-  onShow: function () {
+  onShow() {
     console.log('App Show')
   },
-  onHide: function () {
+  onHide() {
     console.log('App Hide')
   },
 }
 </script>
 
 <style>
-/*每个页面公共css */
+/* Global styles for all pages */
 </style>

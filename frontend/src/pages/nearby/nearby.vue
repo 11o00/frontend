@@ -4,9 +4,22 @@
       <text class="page-title">附近摊位</text>
     </view>
     <view class="search-bar">
-      <view class="search-input">
-        <text class="search-icon">🔍</text>
-        <text class="search-placeholder">搜索附近的摊位</text>
+      <view class="search-wrapper">
+        <view class="search-icon-wrapper" @tap="handleSearch">
+          <text class="search-icon">🔍</text>
+        </view>
+        <input 
+          class="search-input" 
+          type="text" 
+          v-model="searchKeyword"
+          placeholder="搜索附近的摊位"
+          placeholder-class="search-placeholder"
+          @confirm="handleSearch"
+          @input="handleSearchInput"
+        />
+        <view v-if="searchKeyword" class="search-clear" @tap="clearSearch">
+          <text class="clear-icon">✕</text>
+        </view>
       </view>
     </view>
     <view class="stalls-list">
@@ -28,11 +41,14 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import CustomTabbar from '../../components/custom-tabbar.vue'
 
+// 搜索关键词
+const searchKeyword = ref('')
+
 // 模拟摊位数据
-const stalls = ref([
+const allStalls = ref([
   {
     id: 1,
     name: '老王烧烤',
@@ -66,6 +82,48 @@ const stalls = ref([
     rating: 4.6
   }
 ])
+
+// 过滤后的摊位数据
+const stalls = computed(() => {
+  if (!searchKeyword.value.trim()) {
+    return allStalls.value
+  }
+  const keyword = searchKeyword.value.toLowerCase().trim()
+  return allStalls.value.filter(stall => 
+    stall.name.toLowerCase().includes(keyword) || 
+    stall.description.toLowerCase().includes(keyword)
+  )
+})
+
+// 处理搜索输入
+const handleSearchInput = (e) => {
+  const keyword = e.detail.value || searchKeyword.value
+  searchKeyword.value = keyword
+}
+
+// 处理搜索确认
+const handleSearch = () => {
+  if (!searchKeyword.value.trim()) {
+    uni.showToast({
+      title: '请输入搜索关键词',
+      icon: 'none'
+    })
+    return
+  }
+  
+  const results = stalls.value
+  if (results.length === 0) {
+    uni.showToast({
+      title: '未找到相关摊位',
+      icon: 'none'
+    })
+  }
+}
+
+// 清除搜索
+const clearSearch = () => {
+  searchKeyword.value = ''
+}
 </script>
 
 <style scoped>
@@ -92,30 +150,60 @@ const stalls = ref([
   margin-bottom: 36rpx;
 }
 
-.search-input {
+.search-wrapper {
   background: white;
-  border-radius: 20rpx;
-  padding: 22rpx 28rpx;
+  border-radius: 24rpx;
+  padding: 16rpx 20rpx;
   display: flex;
   align-items: center;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.06),
-              0 1rpx 4rpx rgba(0, 0, 0, 0.04);
-  transition: all 0.3s;
+  box-shadow: 0 8rpx 32rpx rgba(102, 126, 234, 0.15),
+              0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+  position: relative;
 }
 
-.search-input:active {
-  box-shadow: 0 8rpx 30rpx rgba(0, 0, 0, 0.1);
+.search-icon-wrapper {
+  width: 56rpx;
+  height: 56rpx;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 16rpx;
+  cursor: pointer;
+  user-select: none;
 }
 
 .search-icon {
+  font-size: 26rpx;
+  color: white;
+}
+
+.search-input {
+  flex: 1;
+  height: 56rpx;
   font-size: 28rpx;
-  margin-right: 14rpx;
-  color: #999;
+  color: #1a1a2e;
 }
 
 .search-placeholder {
   font-size: 28rpx;
   color: #bbb;
+}
+
+.search-clear {
+  width: 44rpx;
+  height: 44rpx;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.clear-icon {
+  font-size: 20rpx;
+  color: #999;
 }
 
 .stalls-list {

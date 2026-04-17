@@ -5,11 +5,11 @@
       <view class="user-info">
         <text class="user-name">{{ userStore.userName }}</text>
       </view>
-      <view class="user-actions">
+      <view class="user-actions" @tap="navigateToEditProfile">
         <text class="action-text">编辑资料</text>
       </view>
     </view>
-    
+
     <view class="menu-section">
       <view class="menu-item" @click="navigateToFavorites">
         <text class="menu-icon">❤️</text>
@@ -32,9 +32,9 @@
         <text class="menu-arrow">›</text>
       </view>
     </view>
-    
+
     <button class="logout-button" @click="handleLogout">退出登录</button>
-    
+
     <custom-tabbar />
   </view>
 </template>
@@ -54,17 +54,15 @@ const navigateToSettings = () => {
 }
 
 const navigateToHelp = () => {
-  uni.showToast({
-    title: '功能开发中',
-    icon: 'none'
-  })
+  uni.navigateTo({ url: '/pages/help/help' })
 }
 
 const navigateToAbout = () => {
-  uni.showToast({
-    title: '功能开发中',
-    icon: 'none'
-  })
+  uni.navigateTo({ url: '/pages/about/about' })
+}
+
+const navigateToEditProfile = () => {
+  uni.navigateTo({ url: '/pages/profile/edit-profile' })
 }
 
 const handleLogout = async () => {

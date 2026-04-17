@@ -96,9 +96,9 @@
           <text class="action-icon">📞</text>
           <text class="action-text">联系商家</text>
         </button>
-        <button class="action-button favorite-button">
-          <text class="action-icon">❤️</text>
-          <text class="action-text">收藏</text>
+        <button class="action-button favorite-button" @tap="toggleFavorite">
+          <text class="action-icon" :class="{ 'favorited': isFavorited }">❤️</text>
+          <text class="action-text">{{ isFavorited ? '已收藏' : '收藏' }}</text>
         </button>
       </view>
     </view>
@@ -280,6 +280,9 @@ const stallInfo = ref({
 // 加载状态
 const isLoading = ref(true)
 
+// 收藏状态
+const isFavorited = ref(false)
+
 // 当前摊位ID
 let currentStallId = null
 
@@ -334,23 +337,22 @@ const getStallDetail = async (stallId) => {
       })
       // 使用默认摊位数据
       stallInfo.value = stallData[0]
-      return
-    }
-    
-    // 调用API获取摊位详情
-    const response = await stallApi.getDetail(stallId)
-    
-    if (response && response.data) {
-      console.log('API返回的摊位信息:', response.data)
-      stallInfo.value = response.data
     } else {
-      console.error('API返回数据格式不正确，使用默认数据')
-      // 使用默认摊位数据
-      const stall = stallData.find(s => s.id === parseInt(stallId))
-      if (stall) {
-        stallInfo.value = stall
+      // 调用API获取摊位详情
+      const response = await stallApi.getDetail(stallId)
+      
+      if (response && response.data) {
+        console.log('API返回的摊位信息:', response.data)
+        stallInfo.value = response.data
       } else {
-        stallInfo.value = stallData[0]
+        console.error('API返回数据格式不正确，使用默认数据')
+        // 使用默认摊位数据
+        const stall = stallData.find(s => s.id === parseInt(stallId))
+        if (stall) {
+          stallInfo.value = stall
+        } else {
+          stallInfo.value = stallData[0]
+        }
       }
     }
   } catch (error) {
@@ -368,6 +370,8 @@ const getStallDetail = async (stallId) => {
     }
   } finally {
     isLoading.value = false
+    // 检查收藏状态
+    checkFavoriteStatus()
   }
 }
 
@@ -558,6 +562,71 @@ const copyToClipboard = (text) => {
       icon: 'none'
     })
   }
+}
+
+// 切换收藏状态
+const toggleFavorite = () => {
+  isFavorited.value = !isFavorited.value
+  
+  if (isFavorited.value) {
+    // 添加收藏
+    addToFavorites()
+  } else {
+    // 取消收藏
+    removeFromFavorites()
+  }
+}
+
+// 添加到收藏
+const addToFavorites = () => {
+  // 获取本地存储的收藏列表
+  const favorites = uni.getStorageSync('favorites') || []
+  
+  // 检查是否已经收藏
+  const isAlreadyFavorited = favorites.some(item => item.id === stallInfo.value.id)
+  
+  if (!isAlreadyFavorited) {
+    // 添加到收藏列表
+    favorites.push({
+      id: stallInfo.value.id,
+      name: stallInfo.value.name,
+      description: stallInfo.value.description,
+      image: stallInfo.value.image,
+      distance: stallInfo.value.distance,
+      rating: stallInfo.value.rating
+    })
+    
+    // 保存到本地存储
+    uni.setStorageSync('favorites', favorites)
+    
+    uni.showToast({
+      title: '收藏成功',
+      icon: 'success'
+    })
+  }
+}
+
+// 从收藏中移除
+const removeFromFavorites = () => {
+  // 获取本地存储的收藏列表
+  let favorites = uni.getStorageSync('favorites') || []
+  
+  // 过滤掉当前摊位
+  favorites = favorites.filter(item => item.id !== stallInfo.value.id)
+  
+  // 保存到本地存储
+  uni.setStorageSync('favorites', favorites)
+  
+  uni.showToast({
+    title: '已取消收藏',
+    icon: 'success'
+  })
+}
+
+// 检查是否已收藏
+const checkFavoriteStatus = () => {
+  const favorites = uni.getStorageSync('favorites') || []
+  isFavorited.value = favorites.some(item => item.id === stallInfo.value.id)
 }
 </script>
 
@@ -823,6 +892,7 @@ const copyToClipboard = (text) => {
   padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
   box-shadow: 0 -4rpx 20rpx rgba(0, 0, 0, 0.06);
   gap: 20rpx;
+  z-index: 99;
 }
 
 .action-button {
@@ -855,6 +925,24 @@ const copyToClipboard = (text) => {
 .action-icon {
   font-size: 30rpx;
   margin-right: 10rpx;
+  transition: all 0.3s;
+}
+
+.action-icon.favorited {
+  color: #ff4757;
+  animation: favorite-pulse 0.6s ease-in-out;
+}
+
+@keyframes favorite-pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .action-text {
