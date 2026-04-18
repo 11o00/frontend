@@ -148,8 +148,34 @@
             </view>
           </view>
           <view class="chart-container">
-            <view class="chart-placeholder">
-              <text class="chart-text">用户增长趋势图表</text>
+            <!-- 用户增长趋势图表 -->
+            <view class="user-growth-chart">
+              <view class="chart-y-axis">
+                <text class="y-label" v-for="(label, index) in yAxisLabels" :key="index">{{ label }}</text>
+              </view>
+              <view class="chart-content">
+                <view class="chart-bars">
+                  <view 
+                    class="bar-item" 
+                    v-for="(item, index) in chartData" 
+                    :key="index"
+                  >
+                    <view class="bar-wrapper">
+                      <view 
+                        class="bar" 
+                        :style="{ height: item.percentage + '%' }"
+                      >
+                        <view class="bar-gradient"></view>
+                      </view>
+                    </view>
+                    <text class="bar-label">{{ item.label }}</text>
+                    <text class="bar-value">{{ item.value }}</text>
+                  </view>
+                </view>
+                <view class="chart-grid">
+                  <view class="grid-line" v-for="i in 5" :key="i"></view>
+                </view>
+              </view>
             </view>
           </view>
         </view>
@@ -196,7 +222,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 
 const currentMenu = ref('dashboard')
 const chartPeriod = ref('week')
@@ -247,35 +273,66 @@ const todoList = ref([
   }
 ])
 
+const yAxisLabels = computed(() => {
+  const max = Math.max(...chartData.value.map(d => d.value))
+  const step = Math.ceil(max / 4)
+  return [max, Math.round(max * 0.75), Math.round(max * 0.5), Math.round(max * 0.25), 0]
+})
+
+const chartData = computed(() => {
+  if (chartPeriod.value === 'week') {
+    return [
+      { label: '周一', value: 45, percentage: 45 },
+      { label: '周二', value: 52, percentage: 52 },
+      { label: '周三', value: 48, percentage: 48 },
+      { label: '周四', value: 61, percentage: 61 },
+      { label: '周五', value: 55, percentage: 55 },
+      { label: '周六', value: 78, percentage: 78 },
+      { label: '周日', value: 85, percentage: 85 }
+    ]
+  } else if (chartPeriod.value === 'month') {
+    return [
+      { label: '第1周', value: 320, percentage: 64 },
+      { label: '第2周', value: 380, percentage: 76 },
+      { label: '第3周', value: 420, percentage: 84 },
+      { label: '第4周', value: 500, percentage: 100 }
+    ]
+  } else {
+    return [
+      { label: '1月', value: 850, percentage: 42 },
+      { label: '2月', value: 920, percentage: 46 },
+      { label: '3月', value: 1100, percentage: 55 },
+      { label: '4月', value: 1250, percentage: 62 },
+      { label: '5月', value: 1380, percentage: 69 },
+      { label: '6月', value: 1520, percentage: 76 },
+      { label: '7月', value: 1680, percentage: 84 },
+      { label: '8月', value: 1750, percentage: 87 },
+      { label: '9月', value: 1820, percentage: 91 },
+      { label: '10月', value: 1900, percentage: 95 },
+      { label: '11月', value: 1980, percentage: 99 },
+      { label: '12月', value: 2000, percentage: 100 }
+    ]
+  }
+})
+
 const switchMenu = (menu) => {
   currentMenu.value = menu
   
-  // 跳转到对应页面
   switch(menu) {
     case 'users':
-      uni.navigateTo({
-        url: '/pages/admin/users/users'
-      })
+      uni.navigateTo({ url: '/pages/admin/users/users' })
       break
     case 'vendors':
-      uni.navigateTo({
-        url: '/pages/admin/vendors/vendors'
-      })
+      uni.navigateTo({ url: '/pages/admin/vendors/vendors' })
       break
     case 'stalls':
-      uni.navigateTo({
-        url: '/pages/admin/stalls/stalls'
-      })
+      uni.navigateTo({ url: '/pages/admin/stalls/stalls' })
       break
     case 'reviews':
-      uni.navigateTo({
-        url: '/pages/admin/reviews/reviews'
-      })
+      uni.navigateTo({ url: '/pages/admin/reviews/reviews' })
       break
     case 'settings':
-      uni.navigateTo({
-        url: '/pages/admin/settings/settings'
-      })
+      uni.navigateTo({ url: '/pages/admin/settings/settings' })
       break
   }
 }
@@ -414,7 +471,6 @@ onMounted(() => {
   font-weight: 500;
 }
 
-/* 侧边栏 */
 .admin-sidebar {
   width: 200px;
   background: rgba(255, 255, 255, 0.85);
@@ -464,7 +520,6 @@ onMounted(() => {
   font-weight: 500;
 }
 
-/* 主内容区域 */
 .admin-main {
   margin-left: 200px;
   margin-top: 64px;
@@ -472,7 +527,6 @@ onMounted(() => {
   min-height: calc(100vh - 64px);
 }
 
-/* 统计卡片 */
 .stats-cards {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -562,7 +616,6 @@ onMounted(() => {
   font-size: 14px;
 }
 
-/* 图表区域 */
 .charts-section {
   display: grid;
   grid-template-columns: 2fr 1fr;
@@ -629,19 +682,121 @@ onMounted(() => {
   min-height: 320px;
 }
 
-.chart-placeholder {
-  height: 280px;
-  background: #f8fafc;
-  border-radius: 8px;
+/* 用户增长趋势图表 */
+.user-growth-chart {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px dashed #e2e8f0;
+  height: 280px;
+  position: relative;
 }
 
-.chart-text {
-  font-size: 16px;
+.chart-y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-right: 12px;
+  width: 50px;
+}
+
+.y-label {
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: right;
+}
+
+.chart-content {
+  flex: 1;
+  position: relative;
+}
+
+.chart-bars {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  height: 100%;
+  position: relative;
+  z-index: 2;
+}
+
+.bar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  max-width: 60px;
+}
+
+.bar-wrapper {
+  width: 100%;
+  height: 240px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bar {
+  width: 40px;
+  border-radius: 6px 6px 0 0;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  animation: barGrow 0.8s ease-out;
+}
+
+@keyframes barGrow {
+  from {
+    height: 0;
+  }
+}
+
+.bar-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+  opacity: 0.9;
+}
+
+.bar-item:hover .bar {
+  transform: scaleX(1.1);
+}
+
+.bar-item:hover .bar-gradient {
+  opacity: 1;
+}
+
+.bar-label {
+  font-size: 12px;
   color: #64748b;
+  margin-top: 8px;
+  font-weight: 500;
+}
+
+.bar-value {
+  font-size: 11px;
+  color: #667eea;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.chart-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.grid-line {
+  width: 100%;
+  height: 1px;
+  background: #e2e8f0;
 }
 
 /* 分类统计 */
@@ -792,7 +947,6 @@ onMounted(() => {
   box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
 }
 
-/* 响应式设计 */
 @media (max-width: 1200px) {
   .stats-cards {
     grid-template-columns: repeat(2, 1fr);

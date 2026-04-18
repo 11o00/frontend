@@ -84,31 +84,97 @@
 
       <!-- 搜索和筛选 -->
       <view class="search-filter">
-        <view class="search-box">
-          <input 
-            v-model="searchKeyword" 
-            class="search-input" 
-            placeholder="搜索摊位名称、地址"
-            @input="handleSearch"
+        <view class="search-box" :class="{ searching: isSearching, 'has-results': !!actualSearchKeyword }">
+          <text class="search-icon-left">🔍</text>
+          <input
+            v-model="searchKeyword"
+            class="search-input"
+            placeholder="搜索摊位名称、地址、摊主昵称、手机号"
+            confirm-type="search"
+            @input="handleInput"
+            @confirm="submitSearchSafe"
           />
-          <text class="search-icon">🔍</text>
+          <view class="search-actions">
+            <text v-if="isSearching" class="search-loading">⏳</text>
+            <text v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</text>
+          </view>
+        </view>
+        <view v-if="showSuggestions && suggestions.length > 0" class="search-suggestions">
+          <view
+            v-for="stall in suggestions"
+            :key="stall.id"
+            class="suggestion-item"
+            @click="selectSuggestion(stall)"
+          >
+            <image class="suggestion-avatar" :src="stall.image" mode="aspectFill"></image>
+            <view class="suggestion-info">
+              <text class="suggestion-name">{{ stall.name }}</text>
+              <text class="suggestion-phone">{{ stall.vendorName }} · {{ stall.address }}</text>
+            </view>
+            <text class="suggestion-type">{{ categoryMap[stall.category] }}</text>
+          </view>
+        </view>
+        <view v-if="actualSearchKeyword && filteredStalls.length > 0" class="search-result-tip">
+          <text class="tip-icon">✓</text>
+          <text class="tip-text">找到 <text class="highlight">{{ filteredStalls.length }}</text> 个匹配"<text class="highlight">{{ actualSearchKeyword }}</text>"的摊位</text>
+          <text class="tip-detail">（共 {{ allStalls.length }} 个）</text>
+        </view>
+        <view v-if="actualSearchKeyword && filteredStalls.length === 0" class="search-result-tip empty">
+          <text class="tip-icon">✗</text>
+          <text class="tip-text">未找到匹配"<text class="highlight">{{ actualSearchKeyword }}</text>"的摊位</text>
+          <text class="tip-suggest">可尝试名称、地址、摊主或手机号片段</text>
         </view>
         <view class="filter-options">
           <view class="filter-item">
             <text class="filter-label">状态:</text>
-            <view class="filter-select">
+            <view class="filter-select" @click="showStatusPicker = true">
               <text class="select-text">{{ statusFilter === '' ? '全部' : statusMap[statusFilter] }}</text>
               <text class="select-arrow">▼</text>
             </view>
           </view>
           <view class="filter-item">
             <text class="filter-label">分类:</text>
-            <view class="filter-select">
+            <view class="filter-select" @click="showCategoryPicker = true">
               <text class="select-text">{{ categoryFilter === '' ? '全部' : categoryMap[categoryFilter] }}</text>
               <text class="select-arrow">▼</text>
             </view>
           </view>
+          <view class="filter-item">
+            <text class="filter-label">登记时间:</text>
+            <view class="filter-select" @click="showTimePicker = true">
+              <text class="select-text">{{ timeFilter === '' ? '全部' : timeMap[timeFilter] }}</text>
+              <text class="select-arrow">▼</text>
+            </view>
+          </view>
           <button class="reset-btn" @click="resetFilters">重置</button>
+        </view>
+      </view>
+
+      <view v-if="showStatusPicker" class="picker-overlay" @click="showStatusPicker = false">
+        <view class="picker-menu" @click.stop>
+          <view class="picker-item" :class="{ active: statusFilter === '' }" @click="selectStatus('')"><text>全部</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'active' }" @click="selectStatus('active')"><text>活跃</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'inactive' }" @click="selectStatus('inactive')"><text>不活跃</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'pending' }" @click="selectStatus('pending')"><text>待审核</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'banned' }" @click="selectStatus('banned')"><text>封禁</text></view>
+        </view>
+      </view>
+      <view v-if="showCategoryPicker" class="picker-overlay" @click="showCategoryPicker = false">
+        <view class="picker-menu" @click.stop>
+          <view class="picker-item" :class="{ active: categoryFilter === '' }" @click="selectCategory('')"><text>全部</text></view>
+          <view class="picker-item" :class="{ active: categoryFilter === 'food' }" @click="selectCategory('food')"><text>美食小吃</text></view>
+          <view class="picker-item" :class="{ active: categoryFilter === 'fruit' }" @click="selectCategory('fruit')"><text>水果生鲜</text></view>
+          <view class="picker-item" :class="{ active: categoryFilter === 'daily' }" @click="selectCategory('daily')"><text>日用百货</text></view>
+          <view class="picker-item" :class="{ active: categoryFilter === 'other' }" @click="selectCategory('other')"><text>其他</text></view>
+        </view>
+      </view>
+      <view v-if="showTimePicker" class="picker-overlay" @click="showTimePicker = false">
+        <view class="picker-menu" @click.stop>
+          <view class="picker-item" :class="{ active: timeFilter === '' }" @click="selectTime('')"><text>全部</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '7d' }" @click="selectTime('7d')"><text>近7天</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '30d' }" @click="selectTime('30d')"><text>近30天</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '90d' }" @click="selectTime('90d')"><text>近90天</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '365d' }" @click="selectTime('365d')"><text>近一年</text></view>
         </view>
       </view>
 
@@ -134,7 +200,7 @@
         <view class="table-body">
           <view 
             class="table-row" 
-            v-for="stall in stallsList" 
+            v-for="stall in pagedStalls" 
             :key="stall.id"
           >
             <view class="table-cell checkbox">
@@ -164,13 +230,18 @@
               <button class="action-btn small danger" @click="deleteStall(stall)">删除</button>
             </view>
           </view>
+          <view v-if="filteredStalls.length === 0" class="empty-state">
+            <text class="empty-icon">🔍</text>
+            <text class="empty-text">暂无匹配的摊位</text>
+            <button class="empty-btn" @click="resetFilters">清除筛选</button>
+          </view>
         </view>
       </view>
 
       <!-- 分页 -->
-      <view class="pagination">
+      <view v-if="filteredStalls.length > 0" class="pagination">
         <view class="page-info">
-          <text>共 {{ totalStalls }} 条记录</text>
+          <text>共 {{ filteredStalls.length }} 条记录</text>
         </view>
         <view class="page-controls">
           <button 
@@ -199,126 +270,230 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import {
+  ADMIN_SEARCH_DEBOUNCE_MS,
+  normalizeSearchKeyword,
+  matchSearchFields,
+  scoreSearchFields,
+  withinTimeRange
+} from '../../../utils/adminFilters.js'
 
 const currentMenu = ref('stalls')
 const unreadCount = ref(5)
 
-// 搜索和筛选
 const searchKeyword = ref('')
+const actualSearchKeyword = ref('')
 const statusFilter = ref('')
 const categoryFilter = ref('')
+const timeFilter = ref('')
 const selectAll = ref(false)
+const showStatusPicker = ref(false)
+const showCategoryPicker = ref(false)
+const showTimePicker = ref(false)
+const isSearching = ref(false)
+const showSuggestions = ref(false)
 
-// 分页
+let searchTimer = null
+let suggestionTimer = null
+
 const currentPage = ref(1)
 const pageSize = ref(10)
-const totalStalls = ref(124)
-const totalPages = computed(() => Math.ceil(totalStalls.value / pageSize.value))
 
-// 计算显示的页码，最多显示6个
+const statusMap = {
+  active: '活跃',
+  inactive: '不活跃',
+  banned: '封禁',
+  pending: '待审核'
+}
+
+const categoryMap = {
+  food: '美食小吃',
+  fruit: '水果生鲜',
+  daily: '日用百货',
+  other: '其他'
+}
+
+const timeMap = {
+  '7d': '近7天',
+  '30d': '近30天',
+  '90d': '近90天',
+  '365d': '近一年'
+}
+
+const allStalls = ref([
+  { id: 1, name: '张记小吃摊', address: '北京市朝阳区建国路88号', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=food%20stall%20image&image_size=square', vendorName: '张记小吃', vendorPhone: '13800138001', registerTime: '2026-03-20 10:30', category: 'food', views: 1258, status: 'active', selected: false },
+  { id: 2, name: '李记水果摊', address: '上海市浦东新区世纪大道100号', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=fruit%20stall%20image&image_size=square', vendorName: '李记水果', vendorPhone: '13800138002', registerTime: '2026-04-16 14:00', category: 'fruit', views: 864, status: 'active', selected: false },
+  { id: 3, name: '王记百货摊', address: '广州市天河区体育西路66号', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=general%20store%20stall%20image&image_size=square', vendorName: '王记百货', vendorPhone: '13900003333', registerTime: '2026-04-10 09:15', category: 'daily', views: 532, status: 'pending', selected: false },
+  { id: 4, name: '赵记烧烤摊', address: '深圳市南山区科技园南路18号', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bbq%20stall%20image&image_size=square', vendorName: '赵记烧烤', vendorPhone: '13700004444', registerTime: '2026-02-01 16:30', category: 'food', views: 987, status: 'inactive', selected: false },
+  { id: 5, name: '钱记奶茶摊', address: '杭州市西湖区文三路259号', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bubble%20tea%20stall%20image&image_size=square', vendorName: '钱记奶茶', vendorPhone: '18812340000', registerTime: '2026-04-17 11:00', category: 'food', views: 756, status: 'active', selected: false },
+  { id: 6, name: '夜市豆浆铺', address: '成都市锦江区春熙路东段12号', image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=soy%20milk%20stall&image_size=square', vendorName: '摊主小刘', vendorPhone: '13600005555', registerTime: '2025-11-20 08:00', category: 'food', views: 320, status: 'active', selected: false }
+])
+
+const getStallSearchFields = (stall) => [
+  stall.id,
+  stall.name,
+  stall.address,
+  stall.vendorName,
+  stall.vendorPhone,
+  stall.registerTime,
+  categoryMap[stall.category],
+  statusMap[stall.status],
+  stall.views
+]
+
+const suggestions = computed(() => {
+  const keyword = normalizeSearchKeyword(searchKeyword.value)
+  if (!keyword) return []
+
+  return allStalls.value
+    .map(stall => ({
+      ...stall,
+      _score: scoreSearchFields(getStallSearchFields(stall), keyword)
+    }))
+    .filter(stall => stall._score >= 0)
+    .sort((a, b) => b._score - a._score)
+    .slice(0, 5)
+})
+
+const filteredStalls = computed(() => {
+  let list = allStalls.value
+  const kw = normalizeSearchKeyword(actualSearchKeyword.value)
+  if (kw) {
+    list = list
+      .filter(stall => matchSearchFields(getStallSearchFields(stall), kw))
+      .slice()
+      .sort((a, b) => scoreSearchFields(getStallSearchFields(b), kw) - scoreSearchFields(getStallSearchFields(a), kw))
+  }
+  if (statusFilter.value) list = list.filter(s => s.status === statusFilter.value)
+  if (categoryFilter.value) list = list.filter(s => s.category === categoryFilter.value)
+  if (timeFilter.value) list = list.filter(s => withinTimeRange(s.registerTime, timeFilter.value))
+  return list
+})
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredStalls.value.length / pageSize.value)))
+
 const displayedPages = computed(() => {
   const pages = []
   const maxPages = 6
   const total = totalPages.value
-  
   if (total <= maxPages) {
-    // 如果总页数小于等于6，显示所有页码
-    for (let i = 1; i <= total; i++) {
-      pages.push(i)
-    }
+    for (let i = 1; i <= total; i++) pages.push(i)
   } else {
-    // 显示当前页附近的页码
     let start = Math.max(1, currentPage.value - Math.floor(maxPages / 2))
     let end = start + maxPages - 1
-    
     if (end > total) {
       end = total
       start = Math.max(1, end - maxPages + 1)
     }
-    
-    for (let i = start; i <= end; i++) {
-      pages.push(i)
-    }
+    for (let i = start; i <= end; i++) pages.push(i)
   }
-  
   return pages
 })
 
-// 状态映射
-const statusMap = {
-  'active': '活跃',
-  'inactive': '不活跃',
-  'banned': '封禁',
-  'pending': '待审核'
-}
+const pagedStalls = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredStalls.value.slice(start, start + pageSize.value)
+})
 
-// 分类映射
-const categoryMap = {
-  'food': '美食小吃',
-  'fruit': '水果生鲜',
-  'daily': '日用百货',
-  'other': '其他'
-}
-
-// 模拟摊位数据
-const stallsList = ref([
-  {
-    id: 1,
-    name: '张记小吃摊',
-    address: '北京市朝阳区建国路88号',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=food%20stall%20image&image_size=square',
-    vendorName: '张记小吃',
-    category: 'food',
-    views: 1258,
-    status: 'active',
-    selected: false
-  },
-  {
-    id: 2,
-    name: '李记水果摊',
-    address: '北京市朝阳区建国路89号',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=fruit%20stall%20image&image_size=square',
-    vendorName: '李记水果',
-    category: 'fruit',
-    views: 864,
-    status: 'active',
-    selected: false
-  },
-  {
-    id: 3,
-    name: '王记百货摊',
-    address: '北京市朝阳区建国路90号',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=general%20store%20stall%20image&image_size=square',
-    vendorName: '王记百货',
-    category: 'daily',
-    views: 532,
-    status: 'pending',
-    selected: false
-  },
-  {
-    id: 4,
-    name: '赵记烧烤摊',
-    address: '北京市朝阳区建国路91号',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bbq%20stall%20image&image_size=square',
-    vendorName: '赵记烧烤',
-    category: 'food',
-    views: 987,
-    status: 'inactive',
-    selected: false
-  },
-  {
-    id: 5,
-    name: '钱记奶茶摊',
-    address: '北京市朝阳区建国路92号',
-    image: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bubble%20tea%20stall%20image&image_size=square',
-    vendorName: '钱记奶茶',
-    category: 'food',
-    views: 756,
-    status: 'active',
-    selected: false
+watch(searchKeyword, (newVal) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  const trimmed = String(newVal || '').trim()
+  if (!trimmed) {
+    actualSearchKeyword.value = ''
+    isSearching.value = false
+    showSuggestions.value = false
+    currentPage.value = 1
+    return
   }
-])
+  isSearching.value = true
+  searchTimer = setTimeout(() => {
+    actualSearchKeyword.value = trimmed
+    isSearching.value = false
+    showSuggestions.value = false
+    currentPage.value = 1
+  }, ADMIN_SEARCH_DEBOUNCE_MS)
+
+  suggestionTimer = setTimeout(() => {
+    showSuggestions.value = true
+  }, 180)
+})
+
+watch(filteredStalls, () => {
+  if (currentPage.value > totalPages.value) {
+    currentPage.value = totalPages.value
+  }
+})
+
+const clearSearch = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  searchKeyword.value = ''
+  actualSearchKeyword.value = ''
+  isSearching.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const handleInput = (event) => {
+  if (!String(event.detail.value || '').trim()) {
+    showSuggestions.value = false
+  }
+}
+
+const selectSuggestion = (stall) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  searchKeyword.value = stall.name
+  actualSearchKeyword.value = stall.name
+  isSearching.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const handleSearch = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  actualSearchKeyword.value = String(searchKeyword.value || '').trim()
+  isSearching.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const submitSearchSafe = () => {
+  handleSearch()
+  if (!actualSearchKeyword.value) return
+  nextTick(() => {
+    const total = filteredStalls.value.length
+    uni.showToast({
+      title: total > 0 ? `Matched ${total} stalls` : 'No matched stalls',
+      icon: total > 0 ? 'success' : 'none',
+      duration: 1500
+    })
+  })
+}
+
+const selectStatus = (v) => {
+  statusFilter.value = v
+  showStatusPicker.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const selectCategory = (v) => {
+  categoryFilter.value = v
+  showCategoryPicker.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const selectTime = (v) => {
+  timeFilter.value = v
+  showTimePicker.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
 
 // 切换菜单
 const switchMenu = (menu) => {
@@ -335,28 +510,33 @@ const switchMenu = (menu) => {
   }
 }
 
-// 搜索
-const handleSearch = () => {
-  console.log('搜索关键词:', searchKeyword.value)
-  // 这里可以添加搜索逻辑
-}
-
 // 重置筛选
 const resetFilters = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
   searchKeyword.value = ''
+  actualSearchKeyword.value = ''
   statusFilter.value = ''
   categoryFilter.value = ''
+  timeFilter.value = ''
   selectAll.value = false
-  stallsList.value.forEach(stall => {
+  isSearching.value = false
+  showSuggestions.value = false
+  showStatusPicker.value = false
+  showCategoryPicker.value = false
+  showTimePicker.value = false
+  currentPage.value = 1
+  allStalls.value.forEach(stall => {
     stall.selected = false
   })
 }
 
-// 全选
+// 全选（当前筛选结果）
 const selectAllStalls = (e) => {
   const selected = e.detail.value
-  stallsList.value.forEach(stall => {
-    stall.selected = selected
+  const ids = new Set(filteredStalls.value.map(s => s.id))
+  allStalls.value.forEach(stall => {
+    if (ids.has(stall.id)) stall.selected = selected
   })
 }
 
@@ -367,7 +547,7 @@ const exportStalls = () => {
 
 // 批量操作
 const batchActions = () => {
-  const selectedStalls = stallsList.value.filter(stall => stall.selected)
+  const selectedStalls = allStalls.value.filter(stall => stall.selected)
   if (selectedStalls.length === 0) {
     uni.showToast({ title: '请选择要操作的摊位', icon: 'none' })
     return
@@ -598,36 +778,225 @@ onMounted(() => {
   padding: 20px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   margin-bottom: 24px;
+  position: relative;
 }
 
 .search-box {
   position: relative;
   margin-bottom: 16px;
+  transition: all 0.3s ease;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: 72px;
+  left: 20px;
+  right: 20px;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  z-index: 10;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.suggestion-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 2px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.suggestion-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggestion-name {
+  display: block;
+  font-size: 14px;
+  color: #0f172a;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.suggestion-phone {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-type {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #667eea;
+  background: rgba(102, 126, 234, 0.12);
+  padding: 4px 8px;
+  border-radius: 999px;
+  max-width: 120px;
+}
+
+.search-box.searching { opacity: 0.85; }
+.search-box.has-results .search-input { border-color: #667eea; }
+
+.search-icon-left {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: #64748b;
+  z-index: 1;
 }
 
 .search-input {
   width: 100%;
-  padding: 12px 40px 12px 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  padding: 12px 44px 12px 40px;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
   font-size: 14px;
   background: #f8fafc;
   box-sizing: border-box;
+  transition: all 0.3s ease;
 }
 
 .search-input:focus {
   outline: none;
   border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  background: white;
 }
 
-.search-icon {
+.search-actions {
   position: absolute;
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-loading {
+  font-size: 16px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.search-clear {
   font-size: 16px;
   color: #64748b;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.search-result-tip {
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  border-left: 4px solid #667eea;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  animation: fadeIn 0.3s ease;
+}
+
+.search-result-tip.empty {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border-left-color: #ef4444;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tip-icon { font-size: 16px; font-weight: bold; }
+.search-result-tip:not(.empty) .tip-icon { color: #10b981; }
+.search-result-tip.empty .tip-icon { color: #ef4444; }
+.tip-text { font-size: 13px; color: #334155; flex: 1; }
+.tip-detail { font-size: 12px; color: #64748b; }
+.tip-suggest { display: block; width: 100%; font-size: 12px; color: #94a3b8; margin-top: 4px; }
+.highlight { color: #667eea; font-weight: 600; }
+.search-result-tip.empty .highlight { color: #ef4444; }
+
+.picker-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.picker-menu {
+  background: white;
+  border-radius: 12px;
+  min-width: 220px;
+  max-width: 90vw;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.picker-item {
+  padding: 14px 20px;
+  font-size: 15px;
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.picker-item:last-child { border-bottom: none; }
+.picker-item.active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.12) 0%, rgba(118, 75, 162, 0.08) 100%);
+  color: #667eea;
+  font-weight: 600;
+}
+
+.empty-state {
+  padding: 48px 24px;
+  text-align: center;
+  grid-column: 1 / -1;
+}
+
+.empty-icon { font-size: 40px; display: block; margin-bottom: 12px; }
+.empty-text { font-size: 15px; color: #64748b; display: block; margin-bottom: 16px; }
+.empty-btn {
+  padding: 8px 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
 }
 
 .filter-options {

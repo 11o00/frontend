@@ -53,12 +53,10 @@ const settings = reactive({
 const cacheSize = ref('12.3MB')
 
 const handleNotification = () => {
-  // 切换通知设置
   console.log('Notification setting changed:', settings.notification)
 }
 
 const handleLocation = () => {
-  // 切换位置权限
   console.log('Location setting changed:', settings.location)
 }
 
@@ -68,7 +66,6 @@ const handleClearCache = () => {
     content: '确定要清除缓存吗？',
     success: (res) => {
       if (res.confirm) {
-        // 模拟清除缓存
         setTimeout(() => {
           cacheSize.value = '0MB'
           uni.showToast({
@@ -82,17 +79,11 @@ const handleClearCache = () => {
 }
 
 const handleAbout = () => {
-  uni.showToast({
-    title: '功能开发中',
-    icon: 'none'
-  })
+  uni.navigateTo({ url: '/pages/about/about' })
 }
 
 const handlePrivacy = () => {
-  uni.showToast({
-    title: '功能开发中',
-    icon: 'none'
-  })
+  uni.navigateTo({ url: '/pages/privacy/privacy' })
 }
 </script>
 
@@ -125,6 +116,11 @@ const handlePrivacy = () => {
   justify-content: space-between;
   padding: 25rpx 20rpx;
   border-bottom: 1rpx solid #f5f5f5;
+  transition: background-color 0.3s;
+}
+
+.setting-item:active {
+  background-color: #f8f9ff;
 }
 
 .setting-item:last-child {

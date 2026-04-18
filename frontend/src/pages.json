@@ -92,6 +92,13 @@
 			}
 		},
 		{
+			"path": "pages/privacy/privacy",
+			"style": {
+				"navigationBarTitleText": "隐私政策",
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/stall-detail/stall-detail",
 			"style": {
 				"navigationBarTitleText": "摊位详情",

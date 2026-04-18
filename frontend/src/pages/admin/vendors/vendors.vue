@@ -84,31 +84,81 @@
 
       <!-- 搜索和筛选 -->
       <view class="search-filter">
-        <view class="search-box">
-          <input 
-            v-model="searchKeyword" 
-            class="search-input" 
-            placeholder="搜索摊主名称、手机号"
-            @input="handleSearch"
+        <view class="search-box" :class="{ searching: isSearching, 'has-results': !!actualSearchKeyword }">
+          <text class="search-icon-left">🔍</text>
+          <input
+            v-model="searchKeyword"
+            class="search-input"
+            placeholder="搜索摊主昵称、手机号"
+            confirm-type="search"
+            @input="handleInput"
+            @confirm="submitSearchSafe"
           />
-          <text class="search-icon">🔍</text>
+          <view class="search-actions">
+            <text v-if="isSearching" class="search-loading">⏳</text>
+            <text v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</text>
+          </view>
+        </view>
+        <view v-if="showSuggestions && suggestions.length > 0" class="search-suggestions">
+          <view
+            v-for="vendor in suggestions"
+            :key="vendor.id"
+            class="suggestion-item"
+            @click="selectSuggestion(vendor)"
+          >
+            <image class="suggestion-avatar" :src="vendor.avatar" mode="aspectFill"></image>
+            <view class="suggestion-info">
+              <text class="suggestion-name">{{ vendor.name }}</text>
+              <text class="suggestion-phone">{{ vendor.phone }}</text>
+            </view>
+            <text class="suggestion-type">{{ vendor.stallCount }}摊</text>
+          </view>
+        </view>
+        <view v-if="actualSearchKeyword && filteredVendors.length > 0" class="search-result-tip">
+          <text class="tip-icon">✓</text>
+          <text class="tip-text">找到 <text class="highlight">{{ filteredVendors.length }}</text> 位匹配"<text class="highlight">{{ actualSearchKeyword }}</text>"的摊主</text>
+          <text class="tip-detail">（共 {{ allVendors.length }} 位）</text>
+        </view>
+        <view v-if="actualSearchKeyword && filteredVendors.length === 0" class="search-result-tip empty">
+          <text class="tip-icon">✗</text>
+          <text class="tip-text">未找到匹配"<text class="highlight">{{ actualSearchKeyword }}</text>"的摊主</text>
+          <text class="tip-suggest">可尝试昵称或手机号片段</text>
         </view>
         <view class="filter-options">
           <view class="filter-item">
             <text class="filter-label">状态:</text>
-            <view class="filter-select">
+            <view class="filter-select" @click="showStatusPicker = true">
               <text class="select-text">{{ statusFilter === '' ? '全部' : statusMap[statusFilter] }}</text>
               <text class="select-arrow">▼</text>
             </view>
           </view>
           <view class="filter-item">
             <text class="filter-label">注册时间:</text>
-            <view class="filter-select">
+            <view class="filter-select" @click="showTimePicker = true">
               <text class="select-text">{{ timeFilter === '' ? '全部' : timeMap[timeFilter] }}</text>
               <text class="select-arrow">▼</text>
             </view>
           </view>
           <button class="reset-btn" @click="resetFilters">重置</button>
+        </view>
+      </view>
+
+      <view v-if="showStatusPicker" class="picker-overlay" @click="showStatusPicker = false">
+        <view class="picker-menu" @click.stop>
+          <view class="picker-item" :class="{ active: statusFilter === '' }" @click="selectStatus('')"><text>全部</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'active' }" @click="selectStatus('active')"><text>活跃</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'inactive' }" @click="selectStatus('inactive')"><text>不活跃</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'banned' }" @click="selectStatus('banned')"><text>封禁</text></view>
+          <view class="picker-item" :class="{ active: statusFilter === 'pending' }" @click="selectStatus('pending')"><text>待审核</text></view>
+        </view>
+      </view>
+      <view v-if="showTimePicker" class="picker-overlay" @click="showTimePicker = false">
+        <view class="picker-menu" @click.stop>
+          <view class="picker-item" :class="{ active: timeFilter === '' }" @click="selectTime('')"><text>全部</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '7d' }" @click="selectTime('7d')"><text>近7天</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '30d' }" @click="selectTime('30d')"><text>近30天</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '90d' }" @click="selectTime('90d')"><text>近90天</text></view>
+          <view class="picker-item" :class="{ active: timeFilter === '365d' }" @click="selectTime('365d')"><text>近一年</text></view>
         </view>
       </view>
 
@@ -134,7 +184,7 @@
         <view class="table-body">
           <view 
             class="table-row" 
-            v-for="vendor in vendorsList" 
+            v-for="vendor in pagedVendors" 
             :key="vendor.id"
           >
             <view class="table-cell checkbox">
@@ -164,13 +214,18 @@
               <button class="action-btn small danger" @click="deleteVendor(vendor)">删除</button>
             </view>
           </view>
+          <view v-if="filteredVendors.length === 0" class="empty-state">
+            <text class="empty-icon">🔍</text>
+            <text class="empty-text">暂无匹配的摊主</text>
+            <button class="empty-btn" @click="resetFilters">清除筛选</button>
+          </view>
         </view>
       </view>
 
       <!-- 分页 -->
-      <view class="pagination">
+      <view v-if="filteredVendors.length > 0" class="pagination">
         <view class="page-info">
-          <text>共 {{ totalVendors }} 条记录</text>
+          <text>共 {{ filteredVendors.length }} 条记录</text>
         </view>
         <view class="page-controls">
           <button 
@@ -199,58 +254,39 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import {
+  ADMIN_SEARCH_DEBOUNCE_MS,
+  normalizeSearchKeyword,
+  matchSearchFields,
+  scoreSearchFields,
+  withinTimeRange
+} from '../../../utils/adminFilters.js'
 
 const currentMenu = ref('vendors')
 const unreadCount = ref(5)
 
-// 搜索和筛选
 const searchKeyword = ref('')
+const actualSearchKeyword = ref('')
 const statusFilter = ref('')
 const timeFilter = ref('')
 const selectAll = ref(false)
+const showStatusPicker = ref(false)
+const showTimePicker = ref(false)
+const isSearching = ref(false)
+const showSuggestions = ref(false)
 
-// 分页
+let searchTimer = null
+let suggestionTimer = null
+
 const currentPage = ref(1)
 const pageSize = ref(10)
-const totalVendors = ref(86)
-const totalPages = computed(() => Math.ceil(totalVendors.value / pageSize.value))
 
-// 计算显示的页码，最多显示6个
-const displayedPages = computed(() => {
-  const pages = []
-  const maxPages = 6
-  const total = totalPages.value
-  
-  if (total <= maxPages) {
-    // 如果总页数小于等于6，显示所有页码
-    for (let i = 1; i <= total; i++) {
-      pages.push(i)
-    }
-  } else {
-    // 显示当前页附近的页码
-    let start = Math.max(1, currentPage.value - Math.floor(maxPages / 2))
-    let end = start + maxPages - 1
-    
-    if (end > total) {
-      end = total
-      start = Math.max(1, end - maxPages + 1)
-    }
-    
-    for (let i = start; i <= end; i++) {
-      pages.push(i)
-    }
-  }
-  
-  return pages
-})
-
-// 状态映射
 const statusMap = {
-  'active': '活跃',
-  'inactive': '不活跃',
-  'banned': '封禁',
-  'pending': '待审核'
+  active: '活跃',
+  inactive: '不活跃',
+  banned: '封禁',
+  pending: '待审核'
 }
 
 const timeMap = {
@@ -260,59 +296,175 @@ const timeMap = {
   '365d': '近一年'
 }
 
-// 模拟摊主数据
-const vendorsList = ref([
-  {
-    id: 1,
-    name: '张记小吃',
-    phone: '13800138001',
-    avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=food%20stall%20owner%20avatar&image_size=square',
-    stallCount: 2,
-    registerTime: '2026-03-20 10:30',
-    status: 'active',
-    selected: false
-  },
-  {
-    id: 2,
-    name: '李记水果',
-    phone: '13800138002',
-    avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=fruit%20vendor%20avatar&image_size=square',
-    stallCount: 1,
-    registerTime: '2026-03-19 14:20',
-    status: 'active',
-    selected: false
-  },
-  {
-    id: 3,
-    name: '王记百货',
-    phone: '13800138003',
-    avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=general%20store%20owner%20avatar&image_size=square',
-    stallCount: 3,
-    registerTime: '2026-03-18 08:45',
-    status: 'pending',
-    selected: false
-  },
-  {
-    id: 4,
-    name: '赵记烧烤',
-    phone: '13800138004',
-    avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bbq%20stall%20owner%20avatar&image_size=square',
-    stallCount: 1,
-    registerTime: '2026-03-17 16:30',
-    status: 'inactive',
-    selected: false
-  },
-  {
-    id: 5,
-    name: '钱记奶茶',
-    phone: '13800138005',
-    avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bubble%20tea%20vendor%20avatar&image_size=square',
-    stallCount: 2,
-    registerTime: '2026-03-16 11:15',
-    status: 'active',
-    selected: false
-  }
+const allVendors = ref([
+  { id: 1, name: '张记小吃', phone: '13800138001', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=food%20stall%20owner%20avatar&image_size=square', stallCount: 2, registerTime: '2026-03-20 10:30', status: 'active', selected: false },
+  { id: 2, name: '李记水果', phone: '13800138002', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=fruit%20vendor%20avatar&image_size=square', stallCount: 1, registerTime: '2026-03-19 14:20', status: 'active', selected: false },
+  { id: 3, name: '王记百货', phone: '13800138003', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=general%20store%20owner%20avatar&image_size=square', stallCount: 3, registerTime: '2026-03-18 08:45', status: 'pending', selected: false },
+  { id: 4, name: '赵记烧烤', phone: '13800138004', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bbq%20stall%20owner%20avatar&image_size=square', stallCount: 1, registerTime: '2026-03-17 16:30', status: 'inactive', selected: false },
+  { id: 5, name: '钱记奶茶', phone: '13800138005', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=bubble%20tea%20vendor%20avatar&image_size=square', stallCount: 2, registerTime: '2026-03-16 11:15', status: 'active', selected: false },
+  { id: 6, name: '周记煎饼', phone: '13911112222', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=vendor%20avatar%20friendly&image_size=square', stallCount: 1, registerTime: '2026-04-17 09:00', status: 'active', selected: false },
+  { id: 7, name: '摊主小刘', phone: '13911113333', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=young%20vendor%20avatar&image_size=square', stallCount: 4, registerTime: '2026-04-15 12:30', status: 'active', selected: false },
+  { id: 8, name: 'VENDOR_BOB', phone: '18800009999', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=man%20vendor%20cap&image_size=square', stallCount: 2, registerTime: '2026-01-10 08:00', status: 'inactive', selected: false },
+  { id: 9, name: '海鲜大排档', phone: '13666667777', avatar: 'https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=seafood%20chef%20avatar&image_size=square', stallCount: 1, registerTime: '2025-12-01 18:00', status: 'banned', selected: false }
 ])
+
+const getVendorSearchFields = (vendor) => [
+  vendor.id,
+  vendor.name,
+  vendor.phone,
+  vendor.stallCount,
+  vendor.registerTime,
+  statusMap[vendor.status]
+]
+
+const suggestions = computed(() => {
+  const keyword = normalizeSearchKeyword(searchKeyword.value)
+  if (!keyword) return []
+
+  return allVendors.value
+    .map(vendor => ({
+      ...vendor,
+      _score: scoreSearchFields(getVendorSearchFields(vendor), keyword)
+    }))
+    .filter(vendor => vendor._score >= 0)
+    .sort((a, b) => b._score - a._score)
+    .slice(0, 5)
+})
+
+const filteredVendors = computed(() => {
+  let list = allVendors.value
+  const kw = normalizeSearchKeyword(actualSearchKeyword.value)
+  if (kw) {
+    list = list
+      .filter(vendor => matchSearchFields(getVendorSearchFields(vendor), kw))
+      .slice()
+      .sort((a, b) => scoreSearchFields(getVendorSearchFields(b), kw) - scoreSearchFields(getVendorSearchFields(a), kw))
+  }
+  if (statusFilter.value) {
+    list = list.filter(v => v.status === statusFilter.value)
+  }
+  if (timeFilter.value) {
+    list = list.filter(v => withinTimeRange(v.registerTime, timeFilter.value))
+  }
+  return list
+})
+
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredVendors.value.length / pageSize.value)))
+
+const displayedPages = computed(() => {
+  const pages = []
+  const maxPages = 6
+  const total = totalPages.value
+  if (total <= maxPages) {
+    for (let i = 1; i <= total; i++) pages.push(i)
+  } else {
+    let start = Math.max(1, currentPage.value - Math.floor(maxPages / 2))
+    let end = start + maxPages - 1
+    if (end > total) {
+      end = total
+      start = Math.max(1, end - maxPages + 1)
+    }
+    for (let i = start; i <= end; i++) pages.push(i)
+  }
+  return pages
+})
+
+const pagedVendors = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredVendors.value.slice(start, start + pageSize.value)
+})
+
+watch(searchKeyword, (newVal) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  const trimmed = String(newVal || '').trim()
+  if (!trimmed) {
+    actualSearchKeyword.value = ''
+    isSearching.value = false
+    showSuggestions.value = false
+    currentPage.value = 1
+    return
+  }
+  isSearching.value = true
+  searchTimer = setTimeout(() => {
+    actualSearchKeyword.value = trimmed
+    isSearching.value = false
+    showSuggestions.value = false
+    currentPage.value = 1
+  }, ADMIN_SEARCH_DEBOUNCE_MS)
+
+  suggestionTimer = setTimeout(() => {
+    showSuggestions.value = true
+  }, 180)
+})
+
+watch(filteredVendors, () => {
+  if (currentPage.value > totalPages.value) {
+    currentPage.value = totalPages.value
+  }
+})
+
+const clearSearch = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  searchKeyword.value = ''
+  actualSearchKeyword.value = ''
+  isSearching.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const handleInput = (event) => {
+  if (!String(event.detail.value || '').trim()) {
+    showSuggestions.value = false
+  }
+}
+
+const selectSuggestion = (vendor) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  searchKeyword.value = vendor.name
+  actualSearchKeyword.value = vendor.name
+  isSearching.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const handleSearch = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
+  actualSearchKeyword.value = String(searchKeyword.value || '').trim()
+  isSearching.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const submitSearchSafe = () => {
+  handleSearch()
+  if (!actualSearchKeyword.value) return
+  nextTick(() => {
+    const total = filteredVendors.value.length
+    uni.showToast({
+      title: total > 0 ? `Matched ${total} vendors` : 'No matched vendors',
+      icon: total > 0 ? 'success' : 'none',
+      duration: 1500
+    })
+  })
+}
+
+const selectStatus = (status) => {
+  statusFilter.value = status
+  showStatusPicker.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
+
+const selectTime = (time) => {
+  timeFilter.value = time
+  showTimePicker.value = false
+  showSuggestions.value = false
+  currentPage.value = 1
+}
 
 // 切换菜单
 const switchMenu = (menu) => {
@@ -329,28 +481,31 @@ const switchMenu = (menu) => {
   }
 }
 
-// 搜索
-const handleSearch = () => {
-  console.log('搜索关键词:', searchKeyword.value)
-  // 这里可以添加搜索逻辑
-}
-
 // 重置筛选
 const resetFilters = () => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (suggestionTimer) clearTimeout(suggestionTimer)
   searchKeyword.value = ''
+  actualSearchKeyword.value = ''
   statusFilter.value = ''
   timeFilter.value = ''
   selectAll.value = false
-  vendorsList.value.forEach(vendor => {
+  isSearching.value = false
+  showSuggestions.value = false
+  showStatusPicker.value = false
+  showTimePicker.value = false
+  currentPage.value = 1
+  allVendors.value.forEach(vendor => {
     vendor.selected = false
   })
 }
 
-// 全选
+// 全选（当前筛选结果）
 const selectAllVendors = (e) => {
   const selected = e.detail.value
-  vendorsList.value.forEach(vendor => {
-    vendor.selected = selected
+  const ids = new Set(filteredVendors.value.map(v => v.id))
+  allVendors.value.forEach(vendor => {
+    if (ids.has(vendor.id)) vendor.selected = selected
   })
 }
 
@@ -361,7 +516,7 @@ const exportVendors = () => {
 
 // 批量操作
 const batchActions = () => {
-  const selectedVendors = vendorsList.value.filter(vendor => vendor.selected)
+  const selectedVendors = allVendors.value.filter(vendor => vendor.selected)
   if (selectedVendors.length === 0) {
     uni.showToast({ title: '请选择要操作的摊主', icon: 'none' })
     return
@@ -592,36 +747,228 @@ onMounted(() => {
   padding: 20px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   margin-bottom: 24px;
+  position: relative;
 }
 
 .search-box {
   position: relative;
   margin-bottom: 16px;
+  transition: all 0.3s ease;
+}
+
+.search-suggestions {
+  position: absolute;
+  top: 72px;
+  left: 20px;
+  right: 20px;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  z-index: 10;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.suggestion-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #e2e8f0;
+}
+
+.suggestion-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggestion-name {
+  display: block;
+  font-size: 14px;
+  color: #0f172a;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.suggestion-phone {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-type {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #667eea;
+  background: rgba(102, 126, 234, 0.12);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.search-box.searching {
+  opacity: 0.85;
+}
+
+.search-box.has-results .search-input {
+  border-color: #667eea;
+}
+
+.search-icon-left {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  color: #64748b;
+  z-index: 1;
 }
 
 .search-input {
   width: 100%;
-  padding: 12px 40px 12px 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  padding: 12px 44px 12px 40px;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
   font-size: 14px;
   background: #f8fafc;
   box-sizing: border-box;
+  transition: all 0.3s ease;
 }
 
 .search-input:focus {
   outline: none;
   border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+  background: white;
 }
 
-.search-icon {
+.search-actions {
   position: absolute;
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-loading {
+  font-size: 16px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.search-clear {
   font-size: 16px;
   color: #64748b;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.search-result-tip {
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  border-left: 4px solid #667eea;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  animation: fadeIn 0.3s ease;
+}
+
+.search-result-tip.empty {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border-left-color: #ef4444;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tip-icon { font-size: 16px; font-weight: bold; }
+.search-result-tip:not(.empty) .tip-icon { color: #10b981; }
+.search-result-tip.empty .tip-icon { color: #ef4444; }
+.tip-text { font-size: 13px; color: #334155; flex: 1; }
+.tip-detail { font-size: 12px; color: #64748b; }
+.tip-suggest { display: block; width: 100%; font-size: 12px; color: #94a3b8; margin-top: 4px; }
+.highlight { color: #667eea; font-weight: 600; }
+.search-result-tip.empty .highlight { color: #ef4444; }
+
+.picker-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.picker-menu {
+  background: white;
+  border-radius: 12px;
+  min-width: 220px;
+  max-width: 90vw;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.picker-item {
+  padding: 14px 20px;
+  font-size: 15px;
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.picker-item:last-child { border-bottom: none; }
+.picker-item.active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.12) 0%, rgba(118, 75, 162, 0.08) 100%);
+  color: #667eea;
+  font-weight: 600;
+}
+
+.empty-state {
+  padding: 48px 24px;
+  text-align: center;
+  grid-column: 1 / -1;
+}
+
+.empty-icon { font-size: 40px; display: block; margin-bottom: 12px; }
+.empty-text { font-size: 15px; color: #64748b; display: block; margin-bottom: 16px; }
+.empty-btn {
+  padding: 8px 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
 }
 
 .filter-options {
